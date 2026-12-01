@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krillion Football</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade cabinet on matchday — punchy, playful, one-more-go
+   IDEA: an 8-bit football game; every answer is a shot, rarer answers are longer-range screamers
+   PICTURE: a side-on pixel pitch with goal, striker and keeper; the shot animates on every answer
+   COLOUR and TYPE: night-match navy, floodlit pixel grass, cartridge yellow + red accents; Press Start 2P for UI, VT323 for reading
+   LAYOUT: one stage at a time — start, question, review, game select; stacks to a single column on phones */
+:root{--bg:#0d0f24;--panel:#171a3a;--ink:#f4f1de;--dim:#9aa0c8;--yel:#ffd23f;--red:#ff4d4d;--grn:#3fbf5a;--grn2:#2e9a46;--sky:#5fcde4;--line:#2c3166;
+--t10:#8a8fb8;--t30:#5fcde4;--t60:#ff4d4d;--t85:#b56cff;--t100:#ffd23f;--miss:#ff9f1c}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.25 VT323,monospace;overflow-x:clip;min-height:100vh}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);z-index:50}
+.px{font-family:"Press Start 2P",monospace;letter-spacing:0;line-height:1.5}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{font-family:"Press Start 2P",monospace;font-size:14px;background:var(--yel);color:#1a1300;border:0;padding:14px 18px;min-height:48px;box-shadow:0 4px 0 #a67c00,4px 4px 0 4px #000;text-transform:uppercase}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a67c00,4px 2px 0 4px #000}
+.btn.alt{background:var(--sky);box-shadow:0 4px 0 #2b7f92,4px 4px 0 4px #000}
+.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:0 4px 0 #000;border:2px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+main{max-width:960px;margin:0 auto;padding:18px 14px 60px}
+.screen{display:none}.screen.on{display:block}
+svg.pitch{display:block;width:100%;height:auto;image-rendering:pixelated;shape-rendering:crispEdges;border:4px solid #000;box-shadow:6px 6px 0 #000;background:#0b0d22}
+/* start */
+#start{text-align:center;padding-top:10px}
+#start .cta{margin:26px 0 12px}
+#start .sub{color:var(--dim);font-size:22px;margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.legend span{font-family:"Press Start 2P";font-size:9px;border:2px solid currentColor;padding:6px 8px;background:var(--panel)}
+.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+/* hud */
+.hud{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.hud .px{font-size:12px}
+.score{color:var(--yel)}
+.timer{display:flex;gap:3px;margin:10px 0 14px}
+.timer i{flex:1;height:14px;background:var(--grn);box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
+.timer i.off{background:#262a55;box-shadow:none}
+.timer.warn i:not(.off){background:var(--red)}
+.cat{color:var(--sky);font-size:11px}
+.qtext{font-size:clamp(28px,4.4vw,40px);line-height:1.1;margin:8px 0 14px;text-wrap:balance}
+form.shot{display:flex;gap:10px;flex-wrap:wrap}
+form.shot input{flex:1 1 240px;min-height:52px;background:#000;border:4px solid var(--ink);padding:4px 14px;font-size:28px;color:var(--yel);caret-color:var(--yel)}
+.msg{min-height:30px;margin-top:10px;font-size:24px}
+.msg.bad{color:var(--miss)}.msg.trap{color:var(--t85)}
+.shake{animation:shake .3s steps(4)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.stagewrap{margin-top:16px}
+.result{margin-top:14px;background:var(--panel);border:4px solid #000;box-shadow:6px 6px 0 #000;padding:14px 16px;display:none}
+.result.on{display:block}
+.result .big{font-size:22px}
+.result .ans{font-size:30px;margin:6px 0}
+.fact{border-left:6px solid var(--yel);padding-left:12px;margin:10px 0 4px;font-size:23px}
+.tier10{color:var(--t10)}.tier30{color:var(--t30)}.tier60{color:var(--t60)}.tier85{color:var(--t85)}.tier100{color:var(--t100)}
+/* review */
+.total{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 18px}
+.total .num{font-family:"Press Start 2P";font-size:clamp(34px,7vw,56px);color:var(--yel);text-shadow:4px 4px 0 #000}
+.rq{background:var(--panel);border:4px solid #000;box-shadow:5px 5px 0 #000;margin-bottom:14px;padding:12px 14px}
+.rq .top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.rq .pts{font-family:"Press Start 2P";font-size:14px;white-space:nowrap}
+.rq .q{font-size:25px;line-height:1.15}
+.rq .you{margin-top:6px;font-size:22px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--sky);font-size:21px;min-height:32px}
+.tiers{display:grid;gap:8px;margin-top:8px}
+.trow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:start}
+.trow b{font-family:"Press Start 2P";font-size:9px;line-height:1.6;padding-top:6px}.trow b i{display:block;font-style:normal;font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips span{background:#0d0f24;border:2px solid var(--line);padding:0 7px;font-size:20px}
+.chips span.you{border-color:var(--yel);color:var(--yel)}
+.btnrow{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+/* games list */
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.gt{background:var(--panel);border:3px solid #000;box-shadow:4px 4px 0 #000;padding:10px 6px;text-align:center;min-height:72px}
+.gt .n{font-family:"Press Start 2P";font-size:12px}
+.gt .b{font-size:20px;color:var(--dim)}
+.gt.done{background:#1f3b2a}.gt.done .b{color:var(--yel)}
+.gt:hover{border-color:var(--yel)}
+h2.px{font-size:16px;margin:4px 0 14px;color:var(--yel)}
+.muted{color:var(--dim)}
+@media(max-width:600px){body{font-size:20px}.btn{font-size:12px;padding:12px 14px}.trow{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.legend span{font-family:"Press Start 2P";font-size:9px;border:2px solid currentColor;padding:6px 8px;background:var(--panel)}
+.blink{animation:none}.shake{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<section id="start" class="screen on">
+ <svg class="pitch" id="startArt" viewBox="0 0 320 180" aria-label="Pixel football stadium at night"></svg>
+ <div class="cta"><button class="btn" id="startBtn">▶ Start</button></div>
+ <div class="sub" id="startSub">Loading…</div>
+ <div class="legend" id="legend"></div>
+ <div class="btnrow" style="justify-content:center"><button class="btn ghost" id="toGames">All 60 games</button></div>
+</section>
+
+<section id="play" class="screen">
+ <div class="hud"><span class="px" id="hudGame">GAME 01</span><span class="px" id="hudQ">Q 1/7</span><span class="px score" id="hudScore">SCORE 000</span></div>
+ <div class="timer" id="timer"></div>
+ <div class="px cat" id="qCat"></div>
+ <div class="qtext" id="qText"></div>
+ <form class="shot" id="shotForm" autocomplete="off"><input id="ans" aria-label="Your answer" placeholder="Type an answer…" autocomplete="off" spellcheck="false"><button class="btn">Shoot</button></form>
+ <div class="msg" id="msg" aria-live="polite"></div>
+ <div class="stagewrap"><svg class="pitch" id="field" viewBox="0 0 320 180" aria-label="Shot animation"></svg></div>
+ <div class="result" id="result" aria-live="polite"></div>
+</section>
+
+<section id="review" class="screen">
+ <h2 class="px" id="revTitle">FULL TIME</h2>
+ <div class="total"><span class="num" id="revScore">000</span><span id="revBest" class="muted"></span></div>
+ <div class="btnrow"><button class="btn" id="nextGame">▶ Play next</button><button class="btn ghost" id="revGames">All games</button></div>
+ <div id="revList"></div>
+ <div class="btnrow"><button class="btn" id="nextGame2">▶ Play next</button><button class="btn ghost" id="revGames2">All games</button></div>
+</section>
+
+<section id="list" class="screen">
+ <div class="btnrow" style="margin-top:0"><button class="btn ghost" id="listBack">◀ Back</button></div>
+ <h2 class="px">CHOOSE A GAME</h2>
+ <p class="muted">Every game is 7 questions from 7 different categories, and everyone gets the same questions. Your best score is kept.</p>
+ <div class="games" id="games"></div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TIME=25;
+let D=null,G=null; // data, current game state
+let S={best:{},played:{}};
+try{const s=JSON.parse(localStorage.getItem("krillion8")||"null");if(s&&s.best)S=s}catch(e){}
+const save=()=>{try{localStorage.setItem("krillion8",JSON.stringify(S))}catch(e){}};
+const show=id=>{document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id==id));window.scrollTo(0,0)};
+const pad=(n,l=3)=>String(n).padStart(l,"0");
+
+/* ---------- matching ---------- */
+const STOP=new Set(["fc","cf","afc","ac","sc","ssc","cd","the","club"]);
+const norm=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/ø/g,"o").replace(/ß/g,"ss").replace(/&/g," and ").replace(/[^a-z0-9+ ]/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w)).join(" ");
+function lev(a,b){if(Math.abs(a.length-b.length)>3)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=c}return p[b.length]}
+const TOL=k=>k.length<4?0:k.length<7?1:k.length<12?2:3;
+function keysFor(q){
+  if(q._k)return q._k;
+  const last={};
+  q.a.forEach(a=>{const w=norm(a.n).split(" ");if(w.length>1){const l=w[w.length-1];last[l]=(last[l]||0)+1}});
+  q._k=q.a.map(a=>{const ks=new Set([a.n,...a.al].map(norm).filter(Boolean));const w=norm(a.n).split(" ");if(w.length>1){const l=w[w.length-1];if(l.length>=4&&last[l]==1)ks.add(l)}return[...ks]});
+  q._t=q.x.map(t=>norm(t.n));return q._k;
+}
+function match(q,input){
+  const inp=norm(input);if(!inp)return null;
+  const K=keysFor(q),pad=" "+inp+" ";
+  for(let i=0;i<K.length;i++)if(K[i].includes(inp))return{i};
+  for(let i=0;i<K.length;i++)for(const k of K[i])if(k.includes("+")&&k.split("+").every(p=>p.trim()&&(pad.includes(" "+p.trim()+" ")||inp.includes(p.trim()))))return{i};
+  const t=q._t.indexOf(inp);if(t>=0)return{trap:t};
+  let best=null;
+  for(let i=0;i<K.length;i++)for(const k of K[i]){if(k.includes("+")||k.length<4)continue;if(pad.includes(" "+k+" ")&&(!best||k.length>best.l))best={i,l:k.length}}
+  if(best)return{i:best.i};
+  for(let j=0;j<q._t.length;j++)if(q._t[j].length>=4&&pad.includes(" "+q._t[j]+" "))return{trap:j};
+  let f=null;
+  for(let i=0;i<K.length;i++)for(const k of K[i]){if(k.includes("+"))continue;const d=lev(inp,k);if(d<=TOL(k)&&(!f||d<f.d))f={i,d}}
+  return f?{i:f.i,fuzzy:true}:{none:true};
+}
+
+/* ---------- pixel art ---------- */
+const R=(x,y,w,h,c,extra="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${extra}/>`;
+function scene(opts={}){
+  let s="";
+  s+=R(0,0,320,180,"#0b0d22");
+  // stars
+  for(let i=0;i<40;i++){const x=(i*73)%320,y=(i*37)%46;s+=R(x,y,1,1,i%5?"#3a3f7a":"#f4f1de")}
+  // floodlights
+  [[24,8],[288,8]].forEach(([x,y])=>{s+=R(x+3,y+8,2,52,"#555a8a")+R(x-4,y,16,8,"#d8d8ff")+R(x-2,y+2,12,4,"#fff8c0")});
+  // crowd stands
+  s+=R(0,60,320,34,"#1c2050");
+  for(let y=64;y<92;y+=4)for(let x=(y/4%2)*3;x<320;x+=6){const c=["#e04040","#ffd23f","#5fcde4","#f4f1de","#9b5de5","#3fbf5a"][(x*7+y*3)%6];s+=R(x,y,3,3,c,'class="fan"')}
+  s+=R(0,92,320,4,"#000");
+  // ad boards
+  const ads=["KRILLION","GOAL!","10·30·60·85·100","PIXEL FC"];
+  for(let i=0;i<4;i++){s+=R(i*80,96,80,8,i%2?"#ff4d4d":"#ffd23f");s+=`<text x="${i*80+40}" y="102.5" font-size="5" text-anchor="middle" fill="${i%2?"#fff":"#1a1300"}" font-family="'Press Start 2P',monospace">${ads[i]}</text>`}
+  // grass
+  for(let i=0;i<8;i++)s+=R(i*40,104,40,76,i%2?"#2e9a46":"#3fbf5a");
+  s+=R(0,104,320,1,"#bfffc9");
+  // halfway line + markings
+  s+=R(40,104,1,76,"#dfffe5")+R(196,118,1,62,"#dfffe5")+R(196,118,124,1,"#dfffe5")+R(250,134,1,46,"#dfffe5")+R(250,134,70,1,"#dfffe5");
+  // goal (side-on): back net + posts
+  s+=`<g id="net">`;
+  for(let y=110;y<168;y+=4)s+=R(292,y,24,1,"#cfd8ff",'opacity=".45"');
+  for(let x=292;x<316;x+=4)s+=R(x,110,1,58,"#cfd8ff",'opacity=".45"');
+  s+=`</g>`+R(290,108,3,60,"#ffffff")+R(290,108,28,3,"#ffffff")+R(316,108,3,60,"#e6e6e6");
+  return s;
+}
+function sprite(id,x,y,shirt,shorts="#f4f1de",skin="#f1c27d",hair="#3b2a1a"){
+  // 10x18 pixel person
+  return `<g id="${id}" transform="translate(${x},${y})">`+R(3,0,4,2,hair)+R(3,2,4,3,skin)+R(1,5,8,6,shirt)+R(0,6,1,4,skin)+R(9,6,1,4,skin)+R(2,11,6,3,shorts)+R(2,14,2,3,skin)+R(6,14,2,3,skin)+R(1,17,3,1,"#000")+R(6,17,3,1,"#000")+`</g>`;
+}
+const BALL=`<g id="ball">${R(-2,-3,4,1,"#fff")}${R(-3,-2,6,4,"#fff")}${R(-2,2,4,1,"#fff")}${R(-1,-1,2,2,"#000")}</g>`;
+function drawStart(){
+  const svg=$("#startArt");
+  svg.innerHTML=scene()+sprite("ks",298,150,"#ffd23f","#000","#c68642","#111")+sprite("st",150,150,"#ff4d4d")+`<g transform="translate(168,166)">${BALL}</g>`+
+   `<text x="160" y="40" text-anchor="middle" font-size="9" fill="#ffd23f" font-family="'Press Start 2P',monospace" class="blink">PRESS START</text>`;
+}
+/* distance per tier: x where striker shoots from */
+const TIER={10:"SUNDAY LEAGUE",30:"TERRACE CHANT",60:"SCOUT'S NOTEBOOK",85:"GROUNDHOPPER",100:"PUSKÁS AWARD"};
+const SHOT={10:{x:262,labels:["TAP-IN!","GOAL-HANGER!","SIX-YARD SNAFFLE!","BUNDLED OVER THE LINE!"]},
+ 30:{x:222,labels:["BOX FINISH!","POACHER'S GOAL!","SIDE-FOOTED HOME!","BURIED IT!"]},
+ 60:{x:178,labels:["EDGE-OF-THE-BOX STRIKE!","TOP BINS!","CURLED INTO THE CORNER!","ARROWED IN!"]},
+ 85:{x:112,labels:["30-YARD SCREAMER!!","THUNDERBASTARD!!","ROCKET FROM DISTANCE!!","OFF THE STANCHION!!"]},
+ 100:{x:44,labels:["FROM THE HALFWAY LINE!!!","BECKHAM '96 STYLE!!!","OUT OF THIS WORLD!!!","PUSKÁS WINNER!!!"]}};
+const SAVES=["SAVED!","TIPPED OVER!","WHAT A STOP!","OFF THE LINE!"];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function drawField(fromX){
+  $("#field").innerHTML=scene()+sprite("ks",296,148,"#ffd23f","#000","#c68642","#111")+sprite("st",fromX-14,150,"#ff4d4d")+`<g id="bw" transform="translate(${fromX},166)">${BALL}</g><g id="fx"></g>`;
+}
+function animateShot(tier,goal,done){
+  const from=goal?SHOT[tier].x:200;
+  drawField(from);
+  const bw=$("#bw"),ks=$("#ks"),fx=$("#fx");
+  const endX=goal?305:298,endY=goal?(tier>=85?118:134):150;
+  const dur=RM?1:(goal?600+ (305-from)*4:900);
+  const peak=goal?Math.min(70,(305-from)*0.45):30;
+  const keeperTo=goal?(tier%2?120:150):150, keeperDive=goal?(endY<130?28:-24):0;
+  let t0=null;
+  const step=ts=>{
+    if(!t0)t0=ts;let p=Math.min(1,(ts-t0)/dur);
+    const x=from+(endX-from)*p, y=166+(endY-166)*p-peak*4*p*(1-p);
+    bw.setAttribute("transform",`translate(${Math.round(x)},${Math.round(y)})`);
+    if(p>0.55)ks.setAttribute("transform",goal?`translate(296,${Math.round(148+keeperDive*Math.min(1,(p-.55)/.3))})`:`translate(296,${Math.round(148-10*Math.min(1,(p-.55)/.3))})`);
+    if(p<1)requestAnimationFrame(step);else finish();
+  };
+  const finish=()=>{
+    if(goal){
+      $("#net").setAttribute("opacity","1");
+      let txt=`<text x="160" y="52" text-anchor="middle" font-size="${tier==100?16:14}" fill="#ffd23f" stroke="#000" stroke-width="1" paint-order="stroke" font-family="'Press Start 2P',monospace" class="blink">GOAL!</text>`;
+      txt+=`<text x="160" y="72" text-anchor="middle" font-size="6" fill="#fff" stroke="#000" stroke-width="1" paint-order="stroke" font-family="'Press Start 2P',monospace">${pick(SHOT[tier].labels)}</text>`;
+      fx.innerHTML=txt+(tier>=85?fireworks(tier==100?28:12):"");
+      if(tier==100&&!RM)burst(fx);
+    }else{
+      fx.innerHTML=`<text x="160" y="56" text-anchor="middle" font-size="14" fill="#ff9f1c" stroke="#000" stroke-width="1" paint-order="stroke" font-family="'Press Start 2P',monospace">${pick(SAVES)}</text><text x="160" y="74" text-anchor="middle" font-size="6" fill="#fff" stroke="#000" stroke-width="1" paint-order="stroke" font-family="'Press Start 2P',monospace">NO VALID ANSWER</text>`;
+    }
+    done&&done();
+  };
+  RM?finish():requestAnimationFrame(step);
+}
+function fireworks(n){let s="";const cols=["#ffd23f","#ff4d4d","#5fcde4","#9b5de5","#3fbf5a","#fff"];for(let i=0;i<n;i++){const x=20+((i*53)%280),y=8+((i*29)%50);s+=R(x,y,2,2,cols[i%6],'class="spark"')}return s}
+function burst(g){let k=0;const iv=setInterval(()=>{g.querySelectorAll(".spark").forEach((e,i)=>{e.setAttribute("opacity",(i+k)%3?"1":"0.2")});if(++k>18)clearInterval(iv)},90)}
+
+/* ---------- game flow ---------- */
+function nextUnplayed(from=0){for(let i=0;i<60;i++){const g=(from+i)%60;if(!S.played[g])return g}return (from)%60}
+function startGame(g){
+  G={g,qi:0,score:0,res:[]};
+  show("play");renderQ();
+}
+let timerId=null,left=0,locked=false;
+function renderQ(){
+  const [c,qi]=D.games[G.g][G.qi],cat=D.cats[c],q=cat.qs[qi];
+  $("#hudGame").textContent="GAME "+pad(G.g+1,2);
+  $("#hudQ").textContent="Q "+(G.qi+1)+"/7";
+  $("#hudScore").textContent="SCORE "+pad(G.score);
+  $("#qCat").textContent=cat.icon+" "+cat.name.toUpperCase();
+  $("#qText").textContent=q.q;
+  $("#msg").textContent="";$("#msg").className="msg";
+  $("#result").className="result";$("#result").innerHTML="";
+  $("#ans").value="";$("#ans").disabled=false;$("#shotForm").style.display="";
+  drawField(200);
+  locked=false;left=TIME;tick();clearInterval(timerId);timerId=setInterval(()=>{left--;tick();if(left<=0){clearInterval(timerId);resolve(null)}},1000);
+  setTimeout(()=>$("#ans").focus(),50);
+}
+function tick(){
+  const el=$("#timer");el.innerHTML=Array.from({length:TIME},(_,i)=>`<i class="${i<left?"":"off"}"></i>`).join("");
+  el.classList.toggle("warn",left<=7);
+}
+$("#shotForm").onsubmit=e=>{
+  e.preventDefault();if(locked)return;
+  const v=$("#ans").value.trim();if(!v)return;
+  const [c,qi]=D.games[G.g][G.qi],q=D.cats[c].qs[qi];
+  const m=match(q,v),msg=$("#msg");
+  if(m&&m.i!=null){resolve({i:m.i,typed:v,fuzzy:m.fuzzy});return}
+  msg.className="msg "+(m&&m.trap!=null?"trap":"bad");
+  msg.textContent=m&&m.trap!=null?`TRAP! ${q.x[m.trap].why||"Not valid."} Try again…`:`“${v}” is not on the list. Try again…`;
+  const f=$("#shotForm");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");
+  $("#ans").select();
+};
+function resolve(hit){
+  if(locked)return;locked=true;clearInterval(timerId);
+  $("#ans").disabled=true;$("#shotForm").style.display="none";$("#msg").textContent="";
+  const [c,qi]=D.games[G.g][G.qi],q=D.cats[c].qs[qi];
+  const a=hit?q.a[hit.i]:null,pts=a?a.p:0;
+  G.score+=pts;G.res.push({c,qi,i:hit?hit.i:null,typed:hit?hit.typed:null,pts});
+  animateShot(pts||10,!!a,()=>{
+    $("#hudScore").textContent="SCORE "+pad(G.score);
+    const r=$("#result");
+    r.innerHTML=a?`<div class="px big tier${a.p}">+${a.p} · ${TIER[a.p]}</div><div class="ans">${esc(a.n)}${hit.fuzzy?` <span class="muted">(read as “${esc(hit.typed)}”)</span>`:""}</div>${a.p==100?`<p class="fact">${esc(q.f)}</p>`:""}`
+      :`<div class="px big" style="color:var(--miss)">${pick(["OFF THE BAR","IN THE STANDS","WIDE OF THE POST","KEEPER'S BALL"])} · 0</div><div class="ans muted">Time's up, and no valid answer.</div>`;
+    r.innerHTML+=`<div class="btnrow" style="margin:12px 0 0"><button class="btn" id="nextQ">${G.qi<6?"Next question ▶":"Full time ▶"}</button></div>`;
+    r.className="result on";
+    const b=$("#nextQ");b.focus();b.onclick=()=>{G.qi++;if(G.qi<7)renderQ();else review()};
+  });
+}
+function review(){
+  const g=G.g,prev=S.best[g];
+  S.played[g]=1;if(prev==null||G.score>prev)S.best[g]=G.score;save();
+  $("#revTitle").textContent=`FULL TIME · GAME ${pad(g+1,2)}`;
+  $("#revScore").textContent=pad(G.score);
+  $("#revBest").textContent=prev==null?"First attempt":G.score>prev?`New best! (was ${prev})`:`Best: ${S.best[g]}`;
+  $("#revList").innerHTML=G.res.map((r,n)=>{
+    const cat=D.cats[r.c],q=cat.qs[r.qi],a=r.i!=null?q.a[r.i]:null;
+    const rows=[100,85,60,30,10].map(t=>{const L=q.a.map((x,i)=>({x,i})).filter(o=>o.x.p==t);if(!L.length)return"";
+      return `<div class="trow"><b class="tier${t}"><i>${t}</i>${TIER[t]}</b><div class="chips">${L.map(o=>`<span class="${o.i===r.i?"you":""}">${esc(o.x.n)}</span>`).join("")}</div></div>`}).join("");
+    return `<div class="rq"><div class="top"><div><div class="px cat">${n+1} · ${cat.icon} ${esc(cat.name.toUpperCase())}</div><div class="q">${esc(q.q)}</div></div><span class="pts tier${a?a.p:10}" style="${a?"":"color:var(--miss)"}">${a?"+"+a.p:"MISS"}</span></div>
+     <div class="you">${a?`Your answer: <b class="tier${a.p}">${esc(a.n)}</b>`:`<span style="color:var(--miss)">No valid answer in time.</span>`}</div>
+     <p class="fact"><b class="tier100">100:</b> ${esc(q.a.find(x=>x.p==100).n)}. ${esc(q.f)}</p>
+     <details><summary>Show all ${q.a.length} answers</summary><div class="tiers">${rows}</div>${q.x.length?`<p class="muted" style="margin:8px 0 0">Traps: ${q.x.map(t=>esc(t.n)).join(", ")}</p>`:""}</details></div>`}).join("");
+  show("review");
+}
+function gamesList(){
+  $("#games").innerHTML=Array.from({length:60},(_,g)=>`<button class="gt ${S.played[g]?"done":""}" data-g="${g}"><div class="n">${pad(g+1,2)}</div><div class="b">${S.best[g]!=null?"BEST "+S.best[g]:"NEW"}</div></button>`).join("");
+  show("list");
+}
+$("#games").onclick=e=>{const b=e.target.closest(".gt");if(b)startGame(+b.dataset.g)};
+$("#startBtn").onclick=()=>{if(D)startGame(nextUnplayed(0))};
+const goNext=()=>startGame(nextUnplayed(G?G.g+1:0));
+$("#nextGame").onclick=goNext;$("#nextGame2").onclick=goNext;
+$("#toGames").onclick=()=>D&&gamesList();$("#revGames").onclick=gamesList;$("#revGames2").onclick=gamesList;
+$("#listBack").onclick=()=>{drawStart();updateSub();show("start")};
+function updateSub(){const n=Object.keys(S.played).length;const tot=Object.values(S.best).reduce((a,b)=>a+b,0);$("#startSub").textContent=n?`Games played: ${n}/60 · Total best: ${tot}`:"60 games · 7 questions · 25 seconds each";}
+$("#legend").innerHTML=[10,30,60,85,100].map(t=>`<span class="tier${t}">${t} · ${TIER[t]}</span>`).join("");
+drawStart();
+fetch("data.json").then(r=>r.json()).then(d=>{D=d;updateSub()}).catch(()=>{$("#startSub").textContent="Couldn't load the questions. Try reloading."});
+}
+</script>
+</body>
+</html>
